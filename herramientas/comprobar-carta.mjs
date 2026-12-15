@@ -30,10 +30,24 @@ const PALABRAS_SUSHI = /sushi|maki|sashimi|nigiri|gunkan|temaki|uramaki|californ
 
 // ------------------------------------------------------------------ LEER LA WEB
 
+//La web del restaurante a veces tarda o no responde un momento: hasta 4 intentos (con 20 s de limite cada uno
+//y 30 s de espera entre ellos) antes de dar el fallo por bueno.
 async function descargar() {
-    const respuesta = await fetch(URL_CARTA, { headers: { "User-Agent": "Mozilla/5.0 (comprobador de carta)" } });
-    if (!respuesta.ok) throw new Error("La web oficial respondio " + respuesta.status);
-    return respuesta.text();
+    const INTENTOS = 4;
+    for (let intento = 1; ; intento++) {
+        try {
+            const respuesta = await fetch(URL_CARTA, {
+                headers: { "User-Agent": "Mozilla/5.0 (comprobador de carta)" },
+                signal: AbortSignal.timeout(20000)
+            });
+            if (!respuesta.ok) throw new Error("La web oficial respondio " + respuesta.status);
+            return await respuesta.text();
+        } catch (error) {
+            if (intento >= INTENTOS) throw error;
+            console.log("Intento " + intento + " fallido (" + error.message + "). Reintentando en 30 s...");
+            await new Promise(function (listo) { setTimeout(listo, 30000); });
+        }
+    }
 }
 
 //Pasa el HTML a lineas de texto limpio.
